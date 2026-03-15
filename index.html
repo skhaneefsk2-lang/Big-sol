@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8">
+  <title>Solana Token Creator - Simple (No Metadata)</title>
+  <style>
+    body { font-family: Arial; background: #111; color: #eee; padding: 20px; }
+    input, select, button { padding: 10px; margin: 8px 0; width: 300px; box-sizing: border-box; }
+    button { background: #4caf50; color: white; border: none; cursor: pointer; }
+    #status { margin-top: 15px; padding: 10px; background: #222; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <h2>Simple Solana Token Create (Image & Metadata లేకుండా) - Devnet Free</h2>
+  <p>Devnet లో free. Phantom → Devnet select చేయి. Airdrop: https://faucet.solana.com</p>
+
+  <label>Network:</label>
+  <select id="network">
+    <option value="devnet">Devnet (Free)</option>
+    <option value="mainnet">Mainnet</option>
+  </select>
+
+  <label>Name (display only, no metadata):</label>
+  <input id="name" value="MyTeluguToken">
+
+  <label>Symbol:</label>
+  <input id="symbol" value="MTT" maxlength="8">
+
+  <label>Decimals:</label>
+  <input id="decimals" type="number" value="9" min="0" max="9">
+
+  <label>Supply:</label>
+  <input id="supply" type="number" value="100000000000">
+
+  <button onclick="createBasicToken()">Token Create (Basic Mint)</button>
+
+  <div id="status">Status: Ready... Connect Phantom first.</div>
+
+  <script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js"></script>
+  <script src="https://unpkg.com/@solana/spl-token@0.4.8/lib/index.iife.min.js"></script>
+
+  <script>
+    async function createBasicToken() {
+      const status = document.getElementById('status');
+      status.innerText = 'Connecting Phantom...';
+
+      try {
+        if (!window.solana || !window.solana.isPhantom) {
+          status.innerText = 'Phantom not found! Install extension.';
+          return;
+        }
+
+        await window.solana.connect();
+        const publicKey = window.solana.publicKey;
+        status.innerText = `Connected: ${publicKey.toBase58().slice(0,6)}...`;
+
+        const network = document.getElementById('network').value;
+        const connection = new solanaWeb3.Connection(
+          network === 'devnet' ? 'https://api.devnet.solana.com' : 'https://api.mainnet-beta.solana.com',
+          'confirmed'
+        );
+
+        const decimals = parseInt(document.getElementById('decimals').value) || 9;
+        const supply = BigInt(document.getElementById('supply').value || '1000000') * (10n ** BigInt(decimals));
+
+        status.innerText += '\nCreating mint...';
+
+        const mint = await splToken.createMint(
+          connection,
+          window.solana, // payer & signer
+          publicKey,     // mint authority
+          null,          // freeze
+          decimals,
+          undefined,
+          undefined,
+          splToken.TOKEN_2022_PROGRAM_ID
+        );
+
+        status.innerText += '\nMint created! Creating ATA...';
+
+        const ata = await splToken.getOrCreateAssociatedTokenAccount(
+          connection,
+          window.solana,
+          mint,
+          publicKey,
+          false,
+          'confirmed',
+          undefined,
+          splToken.TOKEN_2022_PROGRAM_ID
+        );
+
+        status.innerText += '\nMinting supply...';
+
+        await splToken.mintTo(
+          connection,
+          window.solana,
+          mint,
+          ata.address,
+          publicKey,
+          supply,
+          [],
+          undefined,
+          splToken.TOKEN_2022_PROGRAM_ID
+        );
+
+        status.innerText = `SUCCESS! Mint Address: ${mint.toBase58()}\n(Note: No name/symbol visible without metadata)`;
+        status.innerHTML += `<br><a href="https://solscan.io/token/${mint.toBase58()}?cluster=${network}" style="color:#4caf50">Solscan చూడు</a>`;
+
+      } catch (err) {
+        status.innerText = 'Error: ' + (err.message || 'Check console F12');
+        console.error(err);
+      }
+    }
+  </script>
+</body>
+</html>
